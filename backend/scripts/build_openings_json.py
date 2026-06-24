@@ -22,7 +22,6 @@ import chess
 import chess.pgn
 import chess.polyglot
 
-
 ENTRY_STRUCT = struct.Struct(">QHHI")
 
 

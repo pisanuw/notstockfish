@@ -14,7 +14,7 @@ from typing import Optional
 import chess
 import chess.pgn
 
-from engines import get_engine, ENGINES
+from engines import ENGINES, get_engine
 from engines.base import ChessEngine
 
 
@@ -141,10 +141,10 @@ def apply_player_move(
     if board.turn != session.player_color:
         raise ValueError("It is not your turn.")
 
-    # Build the move
-    promo = None
+    # Build the move. Validate the promotion symbol early (raises on a bad
+    # symbol) before constructing the UCI string.
     if promotion:
-        promo = chess.Piece.from_symbol(promotion.upper()).piece_type
+        chess.Piece.from_symbol(promotion.upper())
     uci = from_sq + to_sq + (promotion or "")
     try:
         move = chess.Move.from_uci(uci)

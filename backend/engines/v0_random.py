@@ -8,6 +8,7 @@ This engine is COMPLETE and should not be modified by students.
 """
 
 import random
+
 import chess
 
 from .base import ChessEngine, MoveInfo

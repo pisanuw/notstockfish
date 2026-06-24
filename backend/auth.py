@@ -10,7 +10,6 @@ import uuid
 from dataclasses import dataclass
 from typing import Optional
 
-
 logger = logging.getLogger("notstockfish.auth")
 
 MAGIC_LINK_TTL_SECONDS = 15 * 60

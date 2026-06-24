@@ -330,7 +330,6 @@ class QLearningEngine(ChessEngine):
             json.dump({"q_table": serialised, "episodes": self.training_episodes}, f)
 
     def get_move_with_info(self, board: chess.Board) -> MoveInfo:
-        legal = list(board.legal_moves)
         state = self._state_key(board)
         q_values = self.q_table.get(state, {})
         known = len(q_values)

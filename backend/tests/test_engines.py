@@ -1,19 +1,18 @@
 """Tests for chess engine implementations."""
 
-import sys
 import os
+import sys
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(__file__)))
 
 import chess
 import pytest
 
+from engines import ENGINES, get_engine, list_engines
 from engines.base import ChessEngine, MoveInfo
 from engines.v0_random import RandomEngine
 from engines.v1_search import GreedySearchEngine
 from engines.v2_minimax import MinimaxEngine
-from engines import ENGINES, get_engine, list_engines
-
 
 # ---------------------------------------------------------------------------
 # Helpers

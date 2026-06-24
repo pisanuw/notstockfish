@@ -24,7 +24,6 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from engines import get_engine, list_engines  # noqa: E402
 
-
 DEFAULT_FENS = [
     chess.STARTING_FEN,
     "r1bqkbnr/pppp1ppp/2n5/4p3/1bP1P3/2N2N2/PP1P1PPP/R1BQKB1R w KQkq - 2 4",

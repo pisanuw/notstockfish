@@ -7,7 +7,9 @@ The missing engine simply won't appear in the available engines list.
 """
 
 from __future__ import annotations
+
 from typing import Optional
+
 from .base import ChessEngine
 
 # Registry maps version id → engine class
