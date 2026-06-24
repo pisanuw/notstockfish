@@ -189,6 +189,46 @@ class TestMinimaxEvaluationImprovements:
         assert engine.evaluate(active_king) > engine.evaluate(passive_king)
 
 
+class TestQLearningTrainingState:
+    """v3 ships untrained; it must report that honestly, not masquerade as trained."""
+
+    def test_untrained_engine_reports_not_trained(self):
+        from engines.v3_qlearning import QLearningEngine
+
+        # No pretrained weights ship with the repo, so a freshly loaded engine
+        # has an empty Q-table and is, by definition, untrained.
+        engine = QLearningEngine(load_weights=True)
+        assert engine.is_trained is False
+        assert engine.metadata()["is_trained"] is False
+
+    def test_untrained_reasoning_flags_random_play(self):
+        from engines.v3_qlearning import QLearningEngine
+
+        engine = QLearningEngine(load_weights=True)
+        info = engine.get_move_with_info(chess.Board())
+        assert "untrained" in (info.reasoning or "").lower()
+
+    def test_corrupt_weights_file_fails_loudly(self, tmp_path, monkeypatch):
+        from engines import v3_qlearning
+
+        bad = tmp_path / "qlearning_weights.json"
+        bad.write_text("{ this is not valid json", encoding="utf-8")
+        monkeypatch.setattr(v3_qlearning, "_WEIGHTS_FILE", bad)
+
+        # A present-but-corrupt checkpoint must raise, not silently fall back to
+        # an untrained engine that quietly plays random moves.
+        with pytest.raises(RuntimeError):
+            v3_qlearning.QLearningEngine(load_weights=True)
+
+    def test_trained_engine_reports_trained(self):
+        from engines.v3_qlearning import QLearningEngine
+
+        engine = QLearningEngine(load_weights=False)
+        engine.q_table[engine._state_key(chess.Board())] = {"e2e4": 1.0}
+        assert engine.is_trained is True
+        assert engine.metadata()["is_trained"] is True
+
+
 class TestOpeningEngineConfiguration:
     def test_v4_accepts_fallback_depth_from_registry(self):
         engine = get_engine("v4", config={"fallback_depth": 5})
