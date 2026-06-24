@@ -482,8 +482,9 @@ async def qlearning_training(websocket: WebSocket):
     await websocket.accept()
 
     try:
-        from engines.v3_qlearning import QLearningEngine
         import chess
+
+        from engines.v3_qlearning import QLearningEngine
     except ImportError:
         await websocket.send_json({"error": "Q-learning engine not available."})
         await websocket.close()

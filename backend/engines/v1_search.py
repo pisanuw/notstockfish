@@ -31,6 +31,7 @@ TODO 3: Implement `get_move(board)`.
 """
 
 import random
+
 import chess
 
 from .base import ChessEngine, MoveInfo

@@ -1,0 +1,17 @@
+# Ruff configuration for the notstockfish backend.
+# Kept intentionally lean: the default rule set (pyflakes F + pycodestyle E/W)
+# plus import sorting. Line length is relaxed to match the existing code style.
+line-length = 120
+target-version = "py311"
+
+[lint]
+select = ["E", "F", "W", "I"]
+# E501 (line too long) is not enforced; long literal strings (FENs, PGNs,
+# regexes) are common and wrapping them hurts readability more than it helps.
+ignore = ["E501"]
+
+[lint.per-file-ignores]
+# Test files insert the backend dir onto sys.path before importing app modules,
+# so those imports are intentionally not at the top of the file.
+"tests/*" = ["E402"]
+"main.py" = ["E402"]

@@ -99,8 +99,23 @@ export default function AuthPanel({
     setMessage(null);
     const result = await onRequestMagicLink(email, displayName || undefined);
     setMagicResult(result);
-    setToken(result.magic_link_token);
-    setMessage("Magic link created. Copy the URL or verify with the token below.");
+    // The token is delivered out of band (email in production, or the backend
+    // server log in local dev) and is NOT returned in the response. Only when
+    // the backend is explicitly run with AUTH_DEV_RETURN_TOKEN does it echo a
+    // dev token, which we then prefill purely to make local testing easier.
+    if (result.dev_magic_link_token) {
+      setToken(result.dev_magic_link_token);
+      setMessage(
+        "Dev mode: magic link created and token prefilled below. " +
+          "In production the token is emailed and never shown here.",
+      );
+    } else {
+      setMessage(
+        "Magic link sent. Check your email for the sign-in link, then paste " +
+          "its token below to verify. (In local dev the link is printed to " +
+          "the backend server console.)",
+      );
+    }
   }
 
   async function handleVerifyMagicLink() {
@@ -161,15 +176,18 @@ export default function AuthPanel({
             </button>
           </div>
 
-          {magicResult && (
+          {magicResult?.dev_magic_link_url && (
             <div className="tool-box stack-sm">
               <div className="inline-actions">
-                <span className="muted">Magic link ready</span>
-                <button className="btn btn-secondary" onClick={() => void handleCopy(magicResult.magic_link_url)}>
+                <span className="muted">Dev magic link (not shown in production)</span>
+                <button
+                  className="btn btn-secondary"
+                  onClick={() => void handleCopy(magicResult.dev_magic_link_url as string)}
+                >
                   Copy URL
                 </button>
               </div>
-              <div className="path-preview">{magicResult.magic_link_url}</div>
+              <div className="path-preview">{magicResult.dev_magic_link_url}</div>
             </div>
           )}
 

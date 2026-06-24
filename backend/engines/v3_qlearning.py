@@ -46,12 +46,15 @@ TODO 4: Implement `get_move(board)`.
 """
 
 import json
+import logging
 import random
 from pathlib import Path
 
 import chess
 
 from .base import ChessEngine, MoveInfo
+
+logger = logging.getLogger("notstockfish.engines.v3")
 
 # Path to pre-trained weights (may not exist on first run)
 _DATA_DIR = Path(__file__).parent.parent / "data"
@@ -88,8 +91,33 @@ class QLearningEngine(ChessEngine):
         self.q_table: dict[tuple, dict[str, float]] = {}
         self.training_episodes = 0
 
-        if load_weights and _WEIGHTS_FILE.exists():
-            self._load_weights()
+        if load_weights:
+            if _WEIGHTS_FILE.exists():
+                # Present-but-unreadable weights are a real error (a corrupt or
+                # truncated checkpoint) and must surface, not silently fall back
+                # to random play while still claiming to be "Q-Learning".
+                self._load_weights()
+            else:
+                # No pretrained weights ship with the repo. The engine is fully
+                # implemented but UNTRAINED: with an empty Q-table it plays
+                # essentially random moves until trained via the WebSocket
+                # self-play endpoint. Warn loudly so this is not mistaken for
+                # trained Q-learning strength.
+                logger.warning(
+                    "v3 Q-Learning: no pretrained weights at %s. The engine is "
+                    "UNTRAINED and will play near-random moves until trained via "
+                    "the live self-play endpoint (/api/train/qlearning).",
+                    _WEIGHTS_FILE,
+                )
+
+    @property
+    def is_trained(self) -> bool:
+        """True only if a non-empty Q-table has been loaded or learned.
+
+        An untrained engine (empty Q-table) plays near-random moves, so callers
+        and the UI can use this to avoid presenting v3 as trained Q-learning.
+        """
+        return bool(self.q_table)
 
     # ------------------------------------------------------------------
     # TODO 1: State abstraction
@@ -266,7 +294,13 @@ class QLearningEngine(ChessEngine):
     # Weight persistence
     # ------------------------------------------------------------------
     def _load_weights(self) -> None:
-        """Load Q-table from the pre-trained weights file."""
+        """Load the Q-table from the pre-trained weights file.
+
+        This is only called when the file exists. A file that exists but cannot
+        be parsed is a corrupt/truncated checkpoint: we fail loudly rather than
+        silently degrading to an untrained (random-playing) engine, which would
+        hide a real problem behind plausible-looking moves.
+        """
         try:
             with open(_WEIGHTS_FILE) as f:
                 data = json.load(f)
@@ -275,8 +309,16 @@ class QLearningEngine(ChessEngine):
                 tuple(json.loads(k)): v for k, v in data.get("q_table", {}).items()
             }
             self.training_episodes = data.get("episodes", 0)
-        except (json.JSONDecodeError, OSError):
-            self.q_table = {}
+        except (json.JSONDecodeError, OSError, ValueError, TypeError) as exc:
+            logger.error(
+                "v3 Q-Learning: weights file %s exists but is unreadable/corrupt: %s",
+                _WEIGHTS_FILE,
+                exc,
+            )
+            raise RuntimeError(
+                f"Q-learning weights file {_WEIGHTS_FILE} is present but corrupt. "
+                f"Delete it to start untrained, or restore a valid checkpoint."
+            ) from exc
 
     def save_weights(self) -> None:
         """Persist the current Q-table to disk."""
@@ -288,7 +330,6 @@ class QLearningEngine(ChessEngine):
             json.dump({"q_table": serialised, "episodes": self.training_episodes}, f)
 
     def get_move_with_info(self, board: chess.Board) -> MoveInfo:
-        legal = list(board.legal_moves)
         state = self._state_key(board)
         q_values = self.q_table.get(state, {})
         known = len(q_values)
@@ -296,13 +337,14 @@ class QLearningEngine(ChessEngine):
         move = self.get_move(board)
         best_q = q_values.get(move.uci(), None)
 
+        status = "trained" if self.is_trained else "UNTRAINED (plays ~random)"
         return MoveInfo(
             move=move,
             score=best_q,
             depth=0,
             nodes_searched=known,
             reasoning=(
-                f"ε-greedy (ε={self.epsilon}), "
+                f"ε-greedy (ε={self.epsilon}), status: {status}, "
                 f"Q-table entries for state: {known}, "
                 f"trained for {self.training_episodes} episodes."
             ),
@@ -312,4 +354,5 @@ class QLearningEngine(ChessEngine):
         m = super().metadata()
         m["training_episodes"] = self.training_episodes
         m["q_table_states"] = len(self.q_table)
+        m["is_trained"] = self.is_trained
         return m

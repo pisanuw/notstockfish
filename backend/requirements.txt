@@ -1,3 +1,8 @@
+# Direct dependencies with minimum-version floors. For reproducible installs,
+# use the fully pinned lockfile instead:
+#     uv pip install -r requirements.lock      (or: pip install -r requirements.lock)
+# Regenerate the lock after changing this file:
+#     uv pip compile requirements.txt --python-version 3.12 --output-file requirements.lock
 fastapi>=0.110.0
 uvicorn[standard]>=0.29.0
 python-chess>=1.10.0

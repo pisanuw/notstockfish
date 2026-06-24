@@ -17,7 +17,6 @@ from pathlib import Path
 from typing import Optional
 
 import chess.pgn
-
 from build_openings_json import write_polyglot_book
 
 
