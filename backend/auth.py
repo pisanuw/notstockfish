@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 import os
 import secrets
 import time
@@ -10,7 +11,26 @@ from dataclasses import dataclass
 from typing import Optional
 
 
+logger = logging.getLogger("notstockfish.auth")
+
 MAGIC_LINK_TTL_SECONDS = 15 * 60
+
+
+def _dev_token_echo_enabled() -> bool:
+    """Whether to return the magic-link token in the HTTP response.
+
+    Returning the token in-band is a fail-OPEN auth design: the secret that is
+    supposed to prove inbox ownership is handed straight back to the caller, so
+    anyone can authenticate as any email. It is therefore disabled by default
+    and only honoured when AUTH_DEV_RETURN_TOKEN is explicitly set to a truthy
+    value AND the app is not running in production. This exists solely so the
+    feature can be exercised locally without a configured mail transport.
+    """
+    flag = os.getenv("AUTH_DEV_RETURN_TOKEN", "").strip().lower()
+    if flag not in {"1", "true", "yes", "on"}:
+        return False
+    env = os.getenv("APP_ENV", os.getenv("ENVIRONMENT", "")).strip().lower()
+    return env not in {"production", "prod"}
 
 
 @dataclass
@@ -132,13 +152,36 @@ def request_magic_link(email: str, display_name: Optional[str], app_base_url: st
         expires_at=_now() + MAGIC_LINK_TTL_SECONDS,
     )
     magic_link_url = f"{app_base_url.rstrip('/')}/?magic_token={token}"
-    return {
+
+    # Deliver the token OUT OF BAND. There is no mail transport in this demo, so
+    # the only out-of-band sink available is the server log, which the operator
+    # controls and the HTTP caller cannot read. The token is NOT returned in the
+    # response body: doing so would let anyone authenticate as any email.
+    logger.info(
+        "Magic-link login requested for %s. Login URL (deliver to the user's "
+        "inbox out of band): %s",
+        user.email,
+        magic_link_url,
+    )
+
+    response = {
         "sent": True,
-        "magic_link_token": token,
-        "magic_link_url": magic_link_url,
         "expires_in_seconds": MAGIC_LINK_TTL_SECONDS,
         "user": user.to_dict(),
     }
+
+    # Dev-only, opt-in escape hatch so the flow can be exercised locally without
+    # a mail transport. Never enabled in production; off by default.
+    if _dev_token_echo_enabled():
+        logger.warning(
+            "AUTH_DEV_RETURN_TOKEN is enabled: returning the magic-link token "
+            "in the HTTP response. This is INSECURE and must never be used in "
+            "production."
+        )
+        response["dev_magic_link_token"] = token
+        response["dev_magic_link_url"] = magic_link_url
+
+    return response
 
 
 def verify_magic_link(token: str) -> dict:

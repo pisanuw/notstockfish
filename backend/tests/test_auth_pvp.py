@@ -15,7 +15,44 @@ import main
 client = TestClient(main.app)
 
 
+def _latest_magic_link_token_for(email: str) -> str:
+    """Read the most recently issued magic-link token for ``email``.
+
+    The token is intentionally NOT returned in the HTTP response (that would be
+    a fail-open auth design). It is delivered out of band; in this in-memory
+    demo the out-of-band sink is the ``auth._magic_links`` store, which the
+    operator (here, the in-process test) can inspect but an HTTP caller cannot.
+    """
+    normalised = email.strip().lower()
+    matches = [
+        challenge
+        for challenge in auth._magic_links.values()
+        if challenge.email == normalised
+    ]
+    assert matches, f"no magic-link challenge issued for {email}"
+    # Most recently issued (latest expiry) wins.
+    return max(matches, key=lambda c: c.expires_at).token
+
+
 class TestMagicLinkAuth:
+    def test_magic_link_token_not_returned_in_response(self):
+        """Regression: the proof-of-ownership token must never be in-band."""
+        requested = client.post(
+            "/api/auth/magic-link/request",
+            json={"email": "leak@example.com", "display_name": "Leak"},
+        )
+        assert requested.status_code == 200
+        payload = requested.json()
+        assert payload["sent"] is True
+        # The token and link must NOT appear in the HTTP response body.
+        assert "magic_link_token" not in payload
+        assert "magic_link_url" not in payload
+        assert "dev_magic_link_token" not in payload
+        assert "dev_magic_link_url" not in payload
+        # No value in the response should equal the real out-of-band token.
+        token = _latest_magic_link_token_for("leak@example.com")
+        assert token not in str(payload)
+
     def test_magic_link_login_flow(self):
         requested = client.post(
             "/api/auth/magic-link/request",
@@ -24,11 +61,12 @@ class TestMagicLinkAuth:
         assert requested.status_code == 200
         payload = requested.json()
         assert payload["sent"] is True
-        assert payload["magic_link_token"]
+        # Token is delivered out of band, not in the response.
+        token = _latest_magic_link_token_for("student@example.com")
 
         verified = client.post(
             "/api/auth/magic-link/verify",
-            json={"token": payload["magic_link_token"]},
+            json={"token": token},
         )
         assert verified.status_code == 200
         access_token = verified.json()["access_token"]
@@ -74,7 +112,8 @@ class TestMagicLinkAuth:
             "/api/auth/magic-link/request",
             json={"email": "reuse@example.com", "display_name": "Reuse"},
         )
-        token = requested.json()["magic_link_token"]
+        assert requested.status_code == 200
+        token = _latest_magic_link_token_for("reuse@example.com")
 
         first = client.post("/api/auth/magic-link/verify", json={"token": token})
         assert first.status_code == 200

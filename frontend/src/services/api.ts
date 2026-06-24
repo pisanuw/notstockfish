@@ -103,10 +103,14 @@ export interface AuthConfig {
 
 export interface MagicLinkStartResponse {
   sent: boolean;
-  magic_link_token: string;
-  magic_link_url: string;
   expires_in_seconds: number;
   user: AuthUser;
+  // Dev-only escape hatch. The backend returns these ONLY when
+  // AUTH_DEV_RETURN_TOKEN is set and the app is not in production. In normal
+  // operation the token is delivered out of band (email / server log) and is
+  // absent here. Never rely on these in production code paths.
+  dev_magic_link_token?: string;
+  dev_magic_link_url?: string;
 }
 
 export interface AuthSessionResponse {
