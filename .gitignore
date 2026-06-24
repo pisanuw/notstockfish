@@ -24,3 +24,18 @@ frontend/.env.local
 lichessdatabase.7z
 lichess.7z
 data_sources/
+
+# Opening-book builder scratch/checkpoint files (leak local paths; not shipped data)
+*.state.json
+backend/data/openings.generated.json
+backend/data/openings.generated.bin
+# Generated Polyglot books are build outputs, not source. The committed 1-byte
+# placeholder openings.bin has been removed; ship a real book via a release or
+# regenerate it locally with scripts/build_openings_json.py.
+backend/data/openings.bin
+
+# Q-learning weights are trained artifacts, not source
+backend/data/qlearning_weights.json
+
+# Audit virtualenv (created by the remediation pass)
+.venv-audit/
